@@ -165,10 +165,10 @@ class GameUI:
                         else:
                             self.back_to_menu()
                     # debug keys to show overlays quickly
-                    elif event.key == pygame.K_v:
-                        self.state = "victory"
-                    elif event.key == pygame.K_d:
-                        self.state = "defeat"
+                    # elif event.key == pygame.K_v:
+                    #     self.state = "victory"
+                    # elif event.key == pygame.K_d:
+                    #     self.state = "defeat"
 
                 # forward event to state-specific handlers
                 self.handle_event(event)
@@ -282,7 +282,7 @@ class GameUI:
         # Instructions text
         instructions = [
             "• The board is 8x8 with alternating colors.",
-            "• Each player starts with 16 pieces — you (blue) vs AI (yellow).",
+            "• Each player starts with 8 pieces — you (blue) vs AI (yellow).",
             "• Move diagonally forward one step on dark squares.",
             "• Capture by jumping over your opponent’s piece.",
             "• You must capture if possible (forced capture rule).",
@@ -335,10 +335,16 @@ class GameUI:
             c = idx % BOARD_TILES
             center_x = self.board_left + c*self.tile_size + self.tile_size//2
             center_y = self.board_top + r*self.tile_size + self.tile_size//2
-            if val == 'b':
+            if val == 'b': # Blue
                 pygame.draw.circle(self.screen, PLAYER_COLOR, (center_x, center_y), int(self.tile_size*0.38))
-            elif val == 'y':
+            elif val == 'y': # Yellow
                 pygame.draw.circle(self.screen, AI_COLOR, (center_x, center_y), int(self.tile_size*0.38))
+            elif val == 'B':  # Blue King
+                pygame.draw.circle(self.screen, PLAYER_COLOR, (center_x, center_y), int(self.tile_size*0.38))
+                pygame.draw.circle(self.screen, WHITE, (center_x, center_y), int(self.tile_size*0.18), width=3)
+            elif val == 'Y':  # Yellow King
+                pygame.draw.circle(self.screen, AI_COLOR, (center_x, center_y), int(self.tile_size*0.38))
+                pygame.draw.circle(self.screen, WHITE, (center_x, center_y), int(self.tile_size*0.18), width=3)
 
         # Side status text (small labels left and right of the board)
         offset = int(self.screen_w * 0.18)  # same distance from the board for both sides
