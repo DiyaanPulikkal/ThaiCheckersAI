@@ -2,21 +2,18 @@ from pyswip import Prolog
 class Game:
     def __init__(self):
         self.prolog = Prolog()
-        self.prolog.consult("kb.pl") 
-        self.board = [
-            'e', 'y', 'e', 'y', 'e', 'y', 'e', 'y',
-            'y', 'e', 'y', 'e', 'y', 'e', 'y', 'e',
-            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
-            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
-            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
-            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
-            'e', 'b', 'e', 'b', 'e', 'b', 'e', 'b',
-            'b', 'e', 'b', 'e', 'b', 'e', 'b', 'e'
-        ]
-
-        self.ai_move_count = 0
-        self.player_move_count = 0
-        self.ai_captured_pieces = 0
-        self.player_captured_pieces = 0
-        self.current_turn = 'player'
+        self.prolog.consult("kb2.pl") 
+        
+    def get_valid_player_moves(self, board):
+        query = f"legal_moves('Player', {board}, Moves)."
+        result = list(self.prolog.query(query))
+        if result:
+            return result[0]['Moves']
+        return []
     
+    def get_ai_move(self, board, player):
+        query = f"best_move({player}, {board}, Move)."
+        result = list(self.prolog.query(query))
+        if result:
+            return result[0]['Move']
+        return None
