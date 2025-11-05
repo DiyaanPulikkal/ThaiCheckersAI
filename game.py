@@ -23,5 +23,9 @@ class Game:
         query = f"best_move({board}, 4, Move, Score)."
         result = list(self.prolog.query(query))
         if result:
-            return result[0]['Move']
+            if result[0]['Move'] == 'none':
+                return None
+            inner = re.search(r"move\((.*)\)", result[0]['Move']).group(1)
+            tup = ast.literal_eval(f"({inner})")
+            return tup
         return None

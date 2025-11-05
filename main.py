@@ -1,5 +1,5 @@
 from game import Game
-from ui import GameUI
+from ui2 import GameUI
 
 if __name__ == "__main__":
     game = Game()

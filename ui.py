@@ -228,9 +228,9 @@ class GameUI:
     # -----------------------------
     def handle_ai_turn(self):
         if hasattr(self.game, "get_ai_move"):
-            self.ai_move = self.game.get_ai_move(self.board)
-            if self.ai_move:
-                src, dst, captured = self.ai_move
+            self.selected_move = self.game.get_ai_move(self.board)
+            if self.selected_move is not None:
+                src, dst, captured = self.selected_move
                 self.move_piece(src, dst)
                 self.ai_move_count += 1
                 
@@ -313,6 +313,7 @@ class GameUI:
         self.current_player = 'b'
         self.selected_index = None
         self.valid_moves = []
+        self.selected_move = None
         self.ai_thinking = False
         self.state = "playing"
 
