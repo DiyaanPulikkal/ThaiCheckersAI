@@ -39,6 +39,16 @@ class GameUI:
     def __init__(self, game):
         pygame.init()
         self.game = game
+        self.board = [
+            'e', 'y', 'e', 'y', 'e', 'y', 'e', 'y',
+            'y', 'e', 'y', 'e', 'y', 'e', 'y', 'e',
+            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
+            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
+            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
+            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
+            'e', 'b', 'e', 'b', 'e', 'b', 'e', 'b',
+            'b', 'e', 'b', 'e', 'b', 'e', 'b', 'e'
+        ]
 
        # Normal window (popup with close/minimize buttons)
         pygame.display.set_caption("Thai Checkers")
