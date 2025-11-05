@@ -1,3 +1,6 @@
 test.py
 gpt.txt
 .venv
+__pycache__/
+*.pyc
+*.pyo
