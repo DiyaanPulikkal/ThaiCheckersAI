@@ -2,7 +2,7 @@ from pyswip import Prolog
 class Game:
     def __init__(self):
         self.prolog = Prolog()
-        self.prolog.consult("kb2.pl") 
+        self.prolog.consult("kb2_2.pl") 
         
     def get_valid_player_moves(self, board):
         query = f"legal_moves('Player', {board}, Moves)."
