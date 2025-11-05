@@ -1,3 +1,40 @@
+import pygame
+import sys
+import os
+
+WHITE = (255, 255, 255)
+BUTTON_COLOR = (127, 114, 99)    # #7F7263
+PLAYER_COLOR = (164, 215, 230)   # #A4D7E6
+AI_COLOR = (230, 221, 164)       # #E6DDA4
+BOARD_DARK = (77, 77, 77)        # #4D4D4D
+BOARD_LIGHT = (208, 180, 145)    # #D0B491
+TEXT_DARK = (40, 40, 40)
+
+ASSETS_DIR = os.path.join(os.path.dirname(__file__), "assets")
+
+# -----------------------------
+# Configuration (relative/layout)
+# -----------------------------
+BOARD_TILES = 8
+
+class Button:
+    def __init__(self, rect, label, font, callback=None):
+        self.rect = pygame.Rect(rect)
+        self.label = label
+        self.font = font
+        self.callback = callback
+
+    def draw(self, surf):
+        pygame.draw.rect(surf, BUTTON_COLOR, self.rect, border_radius=12)
+        text = self.font.render(self.label, True, WHITE)
+        surf.blit(text, text.get_rect(center=self.rect.center))
+
+    def handle_event(self, event):
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            if self.rect.collidepoint(event.pos):
+                if self.callback:
+                    self.callback()
+
 class GameUI:
     def __init__(self, game):
         pygame.init()
