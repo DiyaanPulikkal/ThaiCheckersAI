@@ -1,181 +1,197 @@
+# just for checking ui
+
 import random
-import time
 
 class Game:
     def __init__(self):
-        self.reset()
+        pass
 
-    def reset(self):
-        self.board = [
-            'e', 'y', 'e', 'y', 'e', 'y', 'e', 'y',
-            'y', 'e', 'y', 'e', 'y', 'e', 'y', 'e',
-            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
-            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
-            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
-            'e', 'e', 'e', 'e', 'e', 'e', 'e', 'e',
-            'e', 'b', 'e', 'b', 'e', 'b', 'e', 'b',
-            'b', 'e', 'b', 'e', 'b', 'e', 'b', 'e'
-        ]
-        self.ai_move_count = 0
-        self.player_move_count = 0
-        self.ai_captured_pieces = 0
-        self.player_captured_pieces = 0
-        self.ai_thinking = False
-        self.selected_index = None
-        self.current_turn = 'player'  # player starts
+    def get_valid_player_move(self, board):
+        """
+        Return all valid moves for the player ('b' or 'B').
+        Captures are mandatory if available.
+        """
+        captures = []
+        regular_moves = []
 
-    # -----------------------------
-    # Player click handler
-    # -----------------------------
-    def on_click(self, index):
-        if self.current_turn != 'player':
-            print("❌ Not your turn!")
-            return
+        for i, piece in enumerate(board):
+            if piece not in ('b', 'B'):
+                continue
 
-        piece = self.board[index]
+            row, col = divmod(i, 8)
 
-        # Select your piece
-        if self.selected_index is None:
-            if piece in ('b', 'B'):
-                self.selected_index = index
-                print(f"🟦 Selected {piece} at {index}")
-            else:
-                print("❌ Invalid piece.")
-        else:
-            # Try to move
-            moved = self.make_move(self.selected_index, index)
-            if moved:
-                self.selected_index = None
-                self.switch_turn()
-                self.ai_turn()
-            else:
-                self.selected_index = None
-
-    # code below : move ai by yourself to check (don't forget to comment the upper on_click too)
+            if piece == 'b':  # Normal piece - moves forward (up) only
+                # Check captures first (mandatory)
+                for dr, dc in [(-2, -2), (-2, 2)]:  # Forward diagonal captures
+                    cap_row, cap_col = row + dr, col + dc
+                    mid_row, mid_col = row + dr//2, col + dc//2
+                    
+                    if self._is_valid_position(cap_row, cap_col):
+                        cap_idx = cap_row * 8 + cap_col
+                        mid_idx = mid_row * 8 + mid_col
+                        
+                        if board[cap_idx] == 'e' and board[mid_idx] in ('y', 'Y'):
+                            captures.append((i, cap_idx))
                 
-    # def on_click(self, index):
-    #     # Allow moving both sides manually for testing
-    #     piece = self.board[index]
+                # Regular moves (only if no captures available)
+                for dr, dc in [(-1, -1), (-1, 1)]:  # Forward diagonal moves
+                    new_row, new_col = row + dr, col + dc
+                    
+                    if self._is_valid_position(new_row, new_col):
+                        new_idx = new_row * 8 + new_col
+                        if board[new_idx] == 'e' and self.is_dark_square(new_idx):
+                            regular_moves.append((i, new_idx))
 
-    #     # Select piece depending on whose turn it is
-    #     if self.selected_index is None:
-    #         # Can pick both player's or AI's pieces
-    #         if piece in ('b', 'B', 'y', 'Y'):
-    #             self.selected_index = index
-    #             print(f"🟦 Selected {piece} at {index}")
-    #         else:
-    #             print("❌ Invalid piece.")
-    #     else:
-    #         # Try to move
-    #         moved = self.make_move(self.selected_index, index)
-    #         if moved:
-    #             self.selected_index = None
-    #             self.switch_turn()
-    #         else:
-    #             self.selected_index = None
+            elif piece == 'B':  # King - can move/capture in all diagonal directions
+                # Check all diagonal directions for king captures
+                for dr, dc in [(-1, -1), (-1, 1), (1, -1), (1, 1)]:
+                    enemy_found = None
+                    enemy_idx = None
+                    
+                    for dist in range(1, 8):
+                        check_row = row + dr * dist
+                        check_col = col + dc * dist
+                        
+                        if not self._is_valid_position(check_row, check_col):
+                            break
+                        
+                        check_idx = check_row * 8 + check_col
+                        current_piece = board[check_idx]
+                        
+                        if current_piece in ('y', 'Y'):
+                            if enemy_found:
+                                # Already found an enemy, can't jump over two
+                                break
+                            enemy_found = True
+                            enemy_idx = check_idx
+                        elif current_piece in ('b', 'B'):
+                            # Can't jump over own pieces
+                            break
+                        elif current_piece == 'e':
+                            if enemy_found:
+                                # Valid landing square after capture
+                                if self.is_dark_square(check_idx):
+                                    captures.append((i, check_idx))
+                            # Continue checking for more distant captures
+                        
+                # King regular moves (all diagonal directions)
+                for dr, dc in [(-1, -1), (-1, 1), (1, -1), (1, 1)]:
+                    for dist in range(1, 8):
+                        new_row = row + dr * dist
+                        new_col = col + dc * dist
+                        
+                        if not self._is_valid_position(new_row, new_col):
+                            break
+                        
+                        new_idx = new_row * 8 + new_col
+                        
+                        if board[new_idx] == 'e' and self.is_dark_square(new_idx):
+                            regular_moves.append((i, new_idx))
+                        else:
+                            break  # Path blocked
 
+        # Return captures if available (forced capture rule), otherwise regular moves
+        return captures if captures else regular_moves
 
-    # -----------------------------
-    # Turn switching
-    # -----------------------------
-    def switch_turn(self):
-        self.current_turn = 'ai' if self.current_turn == 'player' else 'player'
-        print(f"🔄 Turn switched to {self.current_turn}")
+    def get_ai_move(self, board, player='y'):
+        """
+        Return a random valid move for AI ('y' or 'Y').
+        Captures are mandatory if available.
+        """
+        captures = []
+        regular_moves = []
 
-    # -----------------------------
-    # AI turn simulation
-    # -----------------------------
-    def ai_turn(self):
-        self.ai_thinking = True
-        print("🤖 AI is thinking...")
+        for i, piece in enumerate(board):
+            if piece not in ('y', 'Y'):
+                continue
 
-        # Let the UI update before AI moves
-        pygame = __import__("pygame")
-        pygame.time.set_timer(pygame.USEREVENT, 500)  # small delay before AI acts
+            row, col = divmod(i, 8)
 
-        # Move is executed when event is caught by UI (see next section)
-        # We'll handle it through a new helper function below.
+            if piece == 'y':  # Normal AI piece - moves down only
+                # Check captures first (mandatory)
+                for dr, dc in [(2, -2), (2, 2)]:  # Forward diagonal captures
+                    cap_row, cap_col = row + dr, col + dc
+                    mid_row, mid_col = row + dr//2, col + dc//2
+                    
+                    if self._is_valid_position(cap_row, cap_col):
+                        cap_idx = cap_row * 8 + cap_col
+                        mid_idx = mid_row * 8 + mid_col
+                        
+                        if board[cap_idx] == 'e' and board[mid_idx] in ('b', 'B'):
+                            captures.append((i, cap_idx))
+                
+                # Regular moves
+                for dr, dc in [(1, -1), (1, 1)]:  # Forward diagonal moves
+                    new_row, new_col = row + dr, col + dc
+                    
+                    if self._is_valid_position(new_row, new_col):
+                        new_idx = new_row * 8 + new_col
+                        if board[new_idx] == 'e' and self.is_dark_square(new_idx):
+                            regular_moves.append((i, new_idx))
 
-    def perform_ai_move(self):
-        """Called after small delay to perform AI's move."""
-        possible_moves = []
-        for i, p in enumerate(self.board):
-            if p in ('y', 'Y'):
-                for d in [-9, -7, 7, 9]:  # diagonal directions
-                    dst = i + d
-                    if 0 <= dst < 64 and self.board[dst] == 'e' and self.is_dark_square(dst):
-                        possible_moves.append((i, dst))
+            elif piece == 'Y':  # AI King
+                # Check all diagonal directions for king captures
+                for dr, dc in [(-1, -1), (-1, 1), (1, -1), (1, 1)]:
+                    enemy_found = None
+                    enemy_idx = None
+                    
+                    for dist in range(1, 8):
+                        check_row = row + dr * dist
+                        check_col = col + dc * dist
+                        
+                        if not self._is_valid_position(check_row, check_col):
+                            break
+                        
+                        check_idx = check_row * 8 + check_col
+                        current_piece = board[check_idx]
+                        
+                        if current_piece in ('b', 'B'):
+                            if enemy_found:
+                                # Already found an enemy, can't jump over two
+                                break
+                            enemy_found = True
+                            enemy_idx = check_idx
+                        elif current_piece in ('y', 'Y'):
+                            # Can't jump over own pieces
+                            break
+                        elif current_piece == 'e':
+                            if enemy_found:
+                                # Valid landing square after capture
+                                if self.is_dark_square(check_idx):
+                                    captures.append((i, check_idx))
+                            # Continue checking for more distant captures
+                
+                # King regular moves
+                for dr, dc in [(-1, -1), (-1, 1), (1, -1), (1, 1)]:
+                    for dist in range(1, 8):
+                        new_row = row + dr * dist
+                        new_col = col + dc * dist
+                        
+                        if not self._is_valid_position(new_row, new_col):
+                            break
+                        
+                        new_idx = new_row * 8 + new_col
+                        
+                        if board[new_idx] == 'e' and self.is_dark_square(new_idx):
+                            regular_moves.append((i, new_idx))
+                        else:
+                            break
 
-        if not possible_moves:
-            print("AI has no valid moves!")
-            return
+        possible_moves = captures if captures else regular_moves
+        
+        if possible_moves:
+            return random.choice(possible_moves)
+        return None
 
-        src, dst = random.choice(possible_moves)
-        print(f"🤖 AI moves from {src} to {dst}")
-        self.make_move(src, dst)
-        self.switch_turn()
-        self.ai_thinking = False
+    def _is_valid_position(self, row, col):
+        """Check if position is within board boundaries."""
+        return 0 <= row < 8 and 0 <= col < 8
 
-    # -----------------------------
-    # Move & capture logic
-    # -----------------------------
     def is_dark_square(self, index):
+        """Check if square is a dark square (playable)."""
         row, col = divmod(index, 8)
         return (row + col) % 2 == 1
 
-    def make_move(self, src, dst):
-        piece = self.board[src]
-
-        if self.board[dst] != 'e' or not self.is_dark_square(dst):
-            print("❌ Invalid destination.")
-            return False
-
-        src_row, src_col = divmod(src, 8)
-        dst_row, dst_col = divmod(dst, 8)
-        dr, dc = dst_row - src_row, dst_col - src_col
-
-        # Normal move
-        if abs(dr) == 1 and abs(dc) == 1:
-            if piece == 'b' and dr == -1 or piece == 'y' and dr == 1 or piece in ('B', 'Y'):
-                self.move_piece(src, dst)
-                return True
-            return False
-
-        # Capture move
-        if abs(dr) == 2 and abs(dc) == 2:
-            mid_row = (src_row + dst_row) // 2
-            mid_col = (src_col + dst_col) // 2
-            mid_index = mid_row * 8 + mid_col
-            mid_piece = self.board[mid_index]
-
-            if piece in ('b', 'B') and mid_piece in ('y', 'Y') or \
-               piece in ('y', 'Y') and mid_piece in ('b', 'B'):
-                print(f"💥 {piece} captures {mid_piece} at {mid_index}")
-                self.board[mid_index] = 'e'
-                if piece in ('b', 'B'):
-                    self.player_captured_pieces += 1
-                else:
-                    self.ai_captured_pieces += 1
-                self.move_piece(src, dst)
-                return True
-
-        return False
-
-    def move_piece(self, src, dst):
-        piece = self.board[src]
-        self.board[src] = 'e'
-        self.board[dst] = piece
-
-        # Promotion
-        row = dst // 8
-        if piece == 'b' and row == 0:
-            self.board[dst] = 'B'
-            print("👑 Player King!")
-        elif piece == 'y' and row == 7:
-            self.board[dst] = 'Y'
-            print("👑 AI King!")
-
-        if piece in ('b', 'B'):
-            self.player_move_count += 1
-        else:
-            self.ai_move_count += 1
+    def reset(self):
+        """Reset game state if needed."""
+        pass
