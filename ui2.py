@@ -11,6 +11,7 @@ BOARD_DARK = (77, 77, 77)
 BOARD_LIGHT = (208, 180, 145)
 TEXT_DARK = (40, 40, 40)
 HIGHLIGHT_COLOR = (100, 200, 100, 128)
+MUST_CAPTURE_GLOW = (255, 50, 50)  # Red glow for pieces that must capture
 
 ASSETS_DIR = os.path.join(os.path.dirname(__file__), "assets")
 BOARD_TILES = 8
@@ -53,6 +54,7 @@ class GameUI:
         self.valid_moves = []
         self.possible_moves_for_selection = []  # Multiple moves with same src/dst
         self.ai_thinking = False
+        self.glow_animation = 0  # For pulsing glow effect
 
         # -----------------------------
         # Display setup
@@ -152,16 +154,31 @@ class GameUI:
             'b','e','b','e','b','e','b','e'
         ]
 
-        # return [
-        #     'e','e','e','e','e','e','e','y',
-        #     'e','e','e','e','e','e','e','e',
-        #     'e','e','e','y','e','y','e','y',
-        #     'e','e','e','e','e','e','e','e',
-        #     'e','b','e','y','e','y','e','e',
-        #     'e','e','e','e','b','e','b','e',
-        #     'e','b','e','e','e','e','e','b',
-        #     'b','e','b','e','b','e','b','e'
-        # ]
+    # -----------------------------
+    # Helper methods for piece highlighting
+    # -----------------------------
+    def get_pieces_that_must_capture(self):
+        """Returns set of indices for pieces that have capture moves available."""
+        if self.current_player != 'b':
+            return set()
+        
+        capture_pieces = set()
+        for move in self.valid_moves:
+            src, dst, captured = move
+            if len(captured) > 0:  # This is a capture move
+                capture_pieces.add(src)
+        
+        return capture_pieces
+
+    def has_any_captures(self):
+        """Check if any valid moves are captures."""
+        return any(len(captured) > 0 for _, _, captured in self.valid_moves)
+
+    def convert_index_to_position_text(self, idx):
+        """Convert board index to chess-like notation (e.g., A1, B2)."""
+        row = idx // 8
+        col = idx % 8
+        return f"{chr(65 + col)}{8 - row}"
 
     # -----------------------------
     # Difficulty selection
@@ -229,8 +246,17 @@ class GameUI:
         if not (0 <= idx < 64): return
 
         piece = self.board[idx]
+        
+        # Check if there are any captures available
+        has_captures = self.has_any_captures()
+        pieces_that_must_capture = self.get_pieces_that_must_capture()
+        
         if self.selected_index is None:
             if piece in ('b', 'B'):
+                # If there are captures available, only allow selecting pieces that can capture
+                if has_captures and idx not in pieces_that_must_capture:
+                    return  # Don't allow selecting this piece
+                
                 self.selected_index = idx
                 self.valid_moves = self.game.get_valid_player_moves(self.board)
         else:
@@ -259,20 +285,27 @@ class GameUI:
                 self.valid_moves = []
 
     def create_move_choice_ui(self):
-        """Create buttons for choosing between multiple moves."""
+        """Create buttons for choosing between multiple moves with improved labels."""
         self.move_choice_buttons = []
-        box_w, box_h = 400, 60 + len(self.possible_moves_for_selection) * 50
+        box_w = 450
+        box_h = 140 + len(self.possible_moves_for_selection) * 60
         box_x = (self.screen_w - box_w) // 2
         box_y = (self.screen_h - box_h) // 2
         
-        btn_y = box_y + 50
+        btn_y = box_y + 70
         for i, move in enumerate(self.possible_moves_for_selection):
-            _, _, captured = move
-            label = f"Capture {len(captured)} piece(s): {captured}"
-            btn = Button((box_x + 20, btn_y, box_w - 40, 40), label, self.font_small, 
+            src, dst, captured = move
+            
+            # Show the path of captured pieces
+            captured_positions = [self.convert_index_to_position_text(idx) for idx in captured]
+            captured_str = " → ".join(captured_positions)
+            
+            label = f"Capture via {captured_str}"
+            
+            btn = Button((box_x + 20, btn_y, box_w - 40, 50), label, self.font_small, 
                         callback=lambda m=move: self.choose_move(m))
             self.move_choice_buttons.append(btn)
-            btn_y += 50
+            btn_y += 60
 
     def choose_move(self, move):
         """Execute the chosen move."""
@@ -360,6 +393,8 @@ class GameUI:
             if not self.check_game_over():
                 self.current_player = 'b'
                 self.ai_thinking = False
+                # Update valid moves for highlighting
+                self.valid_moves = self.game.get_valid_player_moves(self.board)
         else:
             # AI has no valid moves - player wins
             self.state = "victory"
@@ -446,7 +481,7 @@ class GameUI:
         self.ai_captured_pieces = 0
         self.current_player = 'b'
         self.selected_index = None
-        self.valid_moves = []
+        self.valid_moves = self.game.get_valid_player_moves(self.board)
         self.selected_move = None
         self.possible_moves_for_selection = []
         self.showing_move_choice = False
@@ -503,37 +538,21 @@ class GameUI:
 
     def draw_difficulty_select(self):
         """Draw difficulty selection screen."""
-        # Semi-transparent overlay
         overlay = pygame.Surface((self.screen_w, self.screen_h))
         overlay.set_alpha(None)
         overlay.fill((255, 255, 255))
         self.screen.blit(overlay, (0, 0))
         
-        # Title
         title_text = self.font_large.render("Select Difficulty", True, TEXT_DARK)
         self.screen.blit(title_text, (self.screen_w//2 - title_text.get_width()//2, int(self.screen_h * 0.15)))
-        
-        # Difficulty descriptions
-        descriptions = {
-            0: "Easy - AI thinks 2 moves ahead",
-            1: "Medium - AI thinks 4 moves ahead",
-            2: "Hard - AI thinks 6 moves ahead"
-        }
         
         current_difficulty = self.game.difficulty
         difficulty_names = ['easy', 'medium', 'hard']
         
         for i, btn in enumerate(self.difficulty_buttons):
-            # Highlight the currently selected difficulty
             is_selected = (difficulty_names[i] == current_difficulty)
             btn.draw(self.screen, selected=is_selected)
-            
-            # Draw description
-            # desc_text = self.font_small.render(descriptions[i], True, (100, 100, 100))
-            # desc_y = btn.rect.bottom + 5
-            # self.screen.blit(desc_text, (self.screen_w//2 - desc_text.get_width()//2, desc_y))
         
-        # Back button
         self.diff_back_button.draw(self.screen)
 
     def draw_move_choice_popup(self):
@@ -543,14 +562,14 @@ class GameUI:
         overlay.fill((0, 0, 0))
         self.screen.blit(overlay, (0, 0))
 
-        box_w = 400
-        box_h = 100 + len(self.possible_moves_for_selection) * 50
+        box_w = 450
+        box_h = 140 + len(self.possible_moves_for_selection) * 60
         box_x = (self.screen_w - box_w) // 2
         box_y = (self.screen_h - box_h) // 2
         pygame.draw.rect(self.screen, WHITE, (box_x, box_y, box_w, box_h), border_radius=16)
 
-        title_text = self.font_medium.render("Choose Capture Path", True, (0,0,0))
-        self.screen.blit(title_text, (box_x + box_w//2 - title_text.get_width()//2, box_y + 20))
+        title_text = self.font_medium.render("Choose Capture Direction", True, (0,0,0))
+        self.screen.blit(title_text, (box_x + box_w//2 - title_text.get_width()//2, box_y + 25))
 
         for btn in self.move_choice_buttons:
             btn.draw(self.screen)
@@ -566,7 +585,7 @@ class GameUI:
         self.ai_captured_pieces = 0
         self.current_player = 'b'
         self.selected_index = None
-        self.valid_moves = []
+        self.valid_moves = self.game.get_valid_player_moves(self.board)
         self.possible_moves_for_selection = []
         self.showing_move_choice = False
         self.move_choice_buttons = []
@@ -581,7 +600,6 @@ class GameUI:
     # Drawing
     # -----------------------------
     def draw_menu(self):
-        # Draw logo and menu buttons first (these will be visible behind the overlay)
         if self.logo_img:
             logo_x = self.screen_w // 2 - self.logo_img.get_width() // 2
             self.screen.blit(self.logo_img, (logo_x, int(self.screen_h*0.1)))
@@ -589,11 +607,9 @@ class GameUI:
         for b in self.menu_buttons:
             b.draw(self.screen)
         
-        # Draw difficulty select on top if showing
         if self.showing_difficulty_select:
             self.draw_difficulty_select()
         
-        # Draw instructions on top if showing
         if self.showing_instruction:
             self.draw_instruction_popup()
 
@@ -623,6 +639,28 @@ class GameUI:
                 highlight_surf = pygame.Surface((self.tile_size, self.tile_size), pygame.SRCALPHA)
                 highlight_surf.fill(HIGHLIGHT_COLOR)
                 self.screen.blit(highlight_surf, rect)
+
+        # Draw glowing effect for pieces that must capture
+        pieces_that_must_capture = self.get_pieces_that_must_capture()
+        if pieces_that_must_capture and not self.showing_move_choice:
+            # Create pulsing effect
+            pulse = abs((self.glow_animation % 60) - 30) / 30.0  # 0 to 1 and back
+            glow_alpha = int(100 + 100 * pulse)
+            
+            for idx in pieces_that_must_capture:
+                r, c = divmod(idx, BOARD_TILES)
+                cx = self.board_left + c*self.tile_size + self.tile_size//2
+                cy = self.board_top + r*self.tile_size + self.tile_size//2
+                
+                # Draw multiple rings for glow effect
+                for ring in range(3):
+                    radius = int(self.tile_size*0.45) + ring * 3
+                    glow_surf = pygame.Surface((radius*2 + 10, radius*2 + 10), pygame.SRCALPHA)
+                    alpha = glow_alpha - ring * 30
+                    if alpha > 0:
+                        pygame.draw.circle(glow_surf, (*MUST_CAPTURE_GLOW, alpha), 
+                                         (radius + 5, radius + 5), radius, width=3)
+                        self.screen.blit(glow_surf, (cx - radius - 5, cy - radius - 5))
 
         # Pieces
         for idx, val in enumerate(self.board):
@@ -672,6 +710,13 @@ class GameUI:
             turn_surf = self.font_small.render(turn_text, True, TEXT_DARK)
             self.screen.blit(turn_surf, (self.screen_w//2 - turn_surf.get_width()//2, 
                                           self.board_top + self.board_size + 12))
+            
+            # Show message if pieces must capture
+            if pieces_that_must_capture and not self.ai_thinking:
+                capture_msg = "Red glowing pieces MUST capture!"
+                capture_surf = self.font_small.render(capture_msg, True, MUST_CAPTURE_GLOW)
+                self.screen.blit(capture_surf, (self.screen_w//2 - capture_surf.get_width()//2, 
+                                                self.board_top + self.board_size + 36))
 
         # Draw move choice popup if needed
         if self.showing_move_choice:
@@ -774,6 +819,10 @@ class GameUI:
             elif self.state == "defeat":
                 self.draw_game_screen()
                 self.draw_defeat_overlay()
+
+            # Update animation counter for glow effect
+            if self.state == "playing":
+                self.glow_animation += 1
 
             pygame.display.flip()
             clock.tick(60)
