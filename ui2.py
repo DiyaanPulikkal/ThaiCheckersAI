@@ -4,6 +4,7 @@ import os
 
 WHITE = (255, 255, 255)
 BUTTON_COLOR = (127, 114, 99)
+BUTTON_SELECTED = (100, 180, 100)
 PLAYER_COLOR = (164, 215, 230)
 AI_COLOR = (230, 221, 164)
 BOARD_DARK = (77, 77, 77)
@@ -21,8 +22,9 @@ class Button:
         self.font = font
         self.callback = callback
 
-    def draw(self, surf):
-        pygame.draw.rect(surf, BUTTON_COLOR, self.rect, border_radius=12)
+    def draw(self, surf, selected=False):
+        color = BUTTON_SELECTED if selected else BUTTON_COLOR
+        pygame.draw.rect(surf, color, self.rect, border_radius=12)
         text = self.font.render(self.label, True, WHITE)
         surf.blit(text, text.get_rect(center=self.rect.center))
 
@@ -80,10 +82,25 @@ class GameUI:
         start_y = int(self.screen_h * 0.52)
         spacing = 18
         self.menu_buttons = [
-            Button((menu_x, start_y, btn_w, btn_h), "Play", self.font_medium, callback=self.start_game),
+            Button((menu_x, start_y, btn_w, btn_h), "Play", self.font_medium, callback=self.show_difficulty_select),
             Button((menu_x, start_y + (btn_h + spacing), btn_w, btn_h), "Instructions", self.font_medium, callback=self.show_instructions),
             Button((menu_x, start_y + 2*(btn_h + spacing), btn_w, btn_h), "Exit", self.font_medium, callback=self.quit_game)
         ]
+
+        # Difficulty selection buttons
+        diff_btn_w, diff_btn_h = 200, 50
+        diff_x = self.screen_w // 2 - diff_btn_w // 2
+        diff_start_y = int(self.screen_h * 0.35)
+        diff_spacing = 15
+        self.difficulty_buttons = [
+            Button((diff_x, diff_start_y, diff_btn_w, diff_btn_h), "Easy", self.font_medium, callback=lambda: self.select_difficulty('easy')),
+            Button((diff_x, diff_start_y + (diff_btn_h + diff_spacing), diff_btn_w, diff_btn_h), "Medium", self.font_medium, callback=lambda: self.select_difficulty('medium')),
+            Button((diff_x, diff_start_y + 2*(diff_btn_h + diff_spacing), diff_btn_w, diff_btn_h), "Hard", self.font_medium, callback=lambda: self.select_difficulty('hard'))
+        ]
+        
+        # Back button for difficulty screen
+        self.diff_back_button = Button((diff_x, diff_start_y + 3*(diff_btn_h + diff_spacing), diff_btn_w, diff_btn_h), 
+                                       "Back", self.font_medium, callback=self.back_to_menu_from_difficulty)
 
         # In-game buttons
         btn_w, btn_h = 150, 46
@@ -113,6 +130,7 @@ class GameUI:
         # UI state
         self.state = "menu"
         self.showing_instruction = False
+        self.showing_difficulty_select = False
         self.showing_move_choice = False
         self.move_choice_buttons = []
         self.running = True
@@ -134,6 +152,31 @@ class GameUI:
             'b','e','b','e','b','e','b','e'
         ]
 
+        # return [
+        #     'e','e','e','e','e','e','e','y',
+        #     'e','e','e','e','e','e','e','e',
+        #     'e','e','e','y','e','y','e','y',
+        #     'e','e','e','e','e','e','e','e',
+        #     'e','b','e','y','e','y','e','e',
+        #     'e','e','e','e','b','e','b','e',
+        #     'e','b','e','e','e','e','e','b',
+        #     'b','e','b','e','b','e','b','e'
+        # ]
+
+    # -----------------------------
+    # Difficulty selection
+    # -----------------------------
+    def show_difficulty_select(self):
+        self.showing_difficulty_select = True
+
+    def back_to_menu_from_difficulty(self):
+        self.showing_difficulty_select = False
+
+    def select_difficulty(self, difficulty):
+        self.game.set_difficulty(difficulty)
+        self.showing_difficulty_select = False
+        self.start_game()
+
     # -----------------------------
     # Game state checking
     # -----------------------------
@@ -148,8 +191,11 @@ class GameUI:
             self.ai_thinking = False
             return True
         elif player_pieces == 0:
-            print(self.board)
-            print("1")
+            self.state = "defeat"
+            self.ai_thinking = False
+            return True
+        
+        if self.player_move_count >= 100 and self.ai_move_count >= 100:
             self.state = "defeat"
             self.ai_thinking = False
             return True
@@ -158,7 +204,6 @@ class GameUI:
         if self.current_player == 'b':
             moves = self.game.get_valid_player_moves(self.board)
             if len(moves) == 0:
-                print("2")
                 self.state = "defeat"
                 self.ai_thinking = False
                 return True
@@ -273,7 +318,6 @@ class GameUI:
             if not is_king:
                 if self.current_player == 'b' and 0 <= next_pos < 8:
                     # Player piece reaches row 0 - promote to king
-                    print("Promoted")
                     piece = 'B'
                     is_king = True
                 elif self.current_player == 'y' and 56 <= next_pos < 64:
@@ -329,6 +373,10 @@ class GameUI:
             if self.showing_instruction:
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     self.draw_instruction_popup()
+            elif self.showing_difficulty_select:
+                for b in self.difficulty_buttons:
+                    b.handle_event(event)
+                self.diff_back_button.handle_event(event)
             else:
                 for b in self.menu_buttons:
                     b.handle_event(event)
@@ -354,6 +402,8 @@ class GameUI:
                     self.move_choice_buttons = []
                     self.selected_index = None
                     self.valid_moves = []
+                elif self.showing_difficulty_select:
+                    self.back_to_menu_from_difficulty()
                 elif self.state == "menu":
                     self.quit_game()
                 else:
@@ -427,7 +477,7 @@ class GameUI:
         instructions = [
             "• The board is 8x8 with alternating colors.",
             "• Each player starts with 8 pieces — you (blue) vs AI (yellow).",
-            "• Move diagonally forward one step on dark squares.",
+            "• Each player can walk at most 100 moves.",
             "• Capture by jumping over your opponent's piece.",
             "• You must capture if possible (forced capture rule).",
             "• When your piece reaches the opposite end, it becomes a King.",
@@ -450,6 +500,41 @@ class GameUI:
         mouse_pressed = pygame.mouse.get_pressed()
         if ok_btn_rect.collidepoint(mouse_pos) and mouse_pressed[0]:
             self.close_instructions()
+
+    def draw_difficulty_select(self):
+        """Draw difficulty selection screen."""
+        # Semi-transparent overlay
+        overlay = pygame.Surface((self.screen_w, self.screen_h))
+        overlay.set_alpha(None)
+        overlay.fill((255, 255, 255))
+        self.screen.blit(overlay, (0, 0))
+        
+        # Title
+        title_text = self.font_large.render("Select Difficulty", True, TEXT_DARK)
+        self.screen.blit(title_text, (self.screen_w//2 - title_text.get_width()//2, int(self.screen_h * 0.15)))
+        
+        # Difficulty descriptions
+        descriptions = {
+            0: "Easy - AI thinks 2 moves ahead",
+            1: "Medium - AI thinks 4 moves ahead",
+            2: "Hard - AI thinks 6 moves ahead"
+        }
+        
+        current_difficulty = self.game.difficulty
+        difficulty_names = ['easy', 'medium', 'hard']
+        
+        for i, btn in enumerate(self.difficulty_buttons):
+            # Highlight the currently selected difficulty
+            is_selected = (difficulty_names[i] == current_difficulty)
+            btn.draw(self.screen, selected=is_selected)
+            
+            # Draw description
+            # desc_text = self.font_small.render(descriptions[i], True, (100, 100, 100))
+            # desc_y = btn.rect.bottom + 5
+            # self.screen.blit(desc_text, (self.screen_w//2 - desc_text.get_width()//2, desc_y))
+        
+        # Back button
+        self.diff_back_button.draw(self.screen)
 
     def draw_move_choice_popup(self):
         """Draw popup for choosing between multiple moves."""
@@ -490,16 +575,25 @@ class GameUI:
 
     def back_to_menu(self):
         self.state = "menu"
+        self.showing_difficulty_select = False
 
     # -----------------------------
     # Drawing
     # -----------------------------
     def draw_menu(self):
+        # Draw logo and menu buttons first (these will be visible behind the overlay)
         if self.logo_img:
             logo_x = self.screen_w // 2 - self.logo_img.get_width() // 2
             self.screen.blit(self.logo_img, (logo_x, int(self.screen_h*0.1)))
+        
         for b in self.menu_buttons:
             b.draw(self.screen)
+        
+        # Draw difficulty select on top if showing
+        if self.showing_difficulty_select:
+            self.draw_difficulty_select()
+        
+        # Draw instructions on top if showing
         if self.showing_instruction:
             self.draw_instruction_popup()
 
@@ -551,7 +645,8 @@ class GameUI:
         left_x = max(24, self.board_left - offset)
         
         # AI info (left)
-        ai_label = self.font_small.render("AI: Yellow", True, TEXT_DARK)
+        difficulty_name = self.game.difficulty.capitalize()
+        ai_label = self.font_small.render(f"AI: Yellow ({difficulty_name})", True, TEXT_DARK)
         ai_moves = self.font_small.render(f"Move: {self.ai_move_count}", True, TEXT_DARK)
         ai_cap = self.font_small.render(f"Captured: {self.ai_captured_pieces}", True, TEXT_DARK)
         self.screen.blit(ai_label, (left_x, self.board_top + 6))

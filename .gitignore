@@ -1,6 +1,7 @@
 test.py
 gpt.txt
-.venv
+.venv/
+/venv/
 __pycache__/
 *.pyc
 *.pyo

@@ -175,6 +175,7 @@ capture_chains_from(Player, Board, FromIndex, Piece, CapturedSoFar, FinalLanding
 
 % man capture: adjacent enemy & landing beyond empty, any diagonal direction ---
 man_capture_extensions(Player, Board, FromIndex, Piece, CapturedSoFar, Extensions) :-
+    % player_piece(Player1, Piece),
     forward_dirs(Player, Dirs),
     findall(
         extension(LandingIndex, NewBoard, NewCaptured),
@@ -262,8 +263,8 @@ collect_landing_squares(Board, R, C, DR, DC, LandingIndex) :-
     Piece == 'e',
     (
         LandingIndex = Index
-        ; R2 is R + DR, C2 is C + DC,
-            collect_landing_squares(Board, R2, C2, DR, DC, LandingIndex)
+        % ; R2 is R + DR, C2 is C + DC,
+        %    collect_landing_squares(Board, R2, C2, DR, DC, LandingIndex)
     )
 .
 
@@ -303,12 +304,7 @@ legal_moves(Player, Board, Moves) :-
 %  IMPROVED EVALUATION FUNCTION (Promotion Potential Added) - the closer a normal piece is to the opposite side, the higher its value.
 % ==========================================================
 
-% Base piece values
-base_piece_value('b', 3).     % Player man
-base_piece_value('B', 5).     % Player king
-base_piece_value('y', -3).    % AI man (negative from Players perspective)
-base_piece_value('Y', -5).    % AI king
-base_piece_value('e', 0).
+
 
 best_move(Board, Depth, BestMove, BestScore) :-
     % Initialize alpha to negative infinity, beta to positive infinity
@@ -358,14 +354,6 @@ minimax(Player, Board, _, Alpha, Beta, none, Score) :-
     !
 .
 
-% Special case: only one move at depth 4
-minimax(Player, Board, Depth, Alpha, Beta, BestMove, 0) :-
-    Depth == 4,
-    legal_moves(Player, Board, Moves),
-    length(Moves, 1),
-    Moves = [BestMove],
-    !
-.
 
 % Recursive case with Alpha-Beta Pruning: AI (Maximizing player)
 minimax('AI', Board, Depth, Alpha, Beta, BestMove, BestScore) :-
